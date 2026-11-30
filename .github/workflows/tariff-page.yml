@@ -1,7 +1,7 @@
 name: Tariff page
 
-# Once a day: pull in The Budget Lab's latest changes, rerun the model if any of
-# its inputs changed, turn the results into site/data/tariffs.json, commit that,
+# Once a day: pull in The Budget Lab's latest changes, rerun the model
+# (site/run_model.R) if any of its inputs changed, turn the results into site/data/tariffs.json, commit that,
 # and publish site/ to GitHub Pages. Pushing a change to site/ republishes the
 # page without rerunning the model.
 
@@ -70,7 +70,7 @@ jobs:
       - name: Check whether the model's inputs changed
         id: check
         run: |
-          fp=$(git ls-tree HEAD src config resources data | sha256sum | cut -c1-16)
+          fp=$(git ls-tree HEAD src config resources data site/run_model.R | sha256sum | cut -c1-16)
           echo "fingerprint=$fp" >> "$GITHUB_OUTPUT"
           old=$(python3 -c "import json; print(json.load(open('site/data/tariffs.json'))['meta'].get('fingerprint', ''))" 2>/dev/null || true)
           if [ "$fp" = "$old" ] && [ "${{ inputs.force }}" != "true" ]; then
@@ -106,8 +106,9 @@ jobs:
           Rscript -e 'install.packages(c("tidyverse", "jsonlite", "yaml", "here", "digest", "data.table", "openxlsx"))'
 
       - name: Restore import weights from earlier runs
+        id: weights-cache
         if: steps.check.outputs.build == 'true'
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: data/weights/*.rds
           key: import-weights-v1-${{ hashFiles('src/io/build_import_weights.R') }}
@@ -163,6 +164,14 @@ jobs:
           rm -rf data/weights/raw
           ls -la data/weights
 
+      - name: Save import weights for later runs
+        # Saved straight away, so a later step failing doesn't mean downloading them again.
+        if: steps.check.outputs.build == 'true' && steps.weights-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: data/weights/*.rds
+          key: import-weights-v1-${{ hashFiles('src/io/build_import_weights.R') }}
+
       - name: Point the model at the weights
         if: steps.check.outputs.build == 'true'
         run: |
@@ -175,11 +184,17 @@ jobs:
 
       - name: Run the model
         if: steps.check.outputs.build == 'true'
+        env:
+          # Daily series: two revisions at a time (each needs a few GB of memory).
+          TARIFF_DAILY_CORES: "2"
         run: |
           touch /tmp/build-start
-          # --skip-release-check: build exactly the revisions The Budget Lab has
-          # reviewed and listed in config/revision_dates.csv.
-          Rscript src/pipeline/00_build_timeseries.R --full --skip-release-check
+          # site/run_model.R is the model's full build (00_build_timeseries.R
+          # --full --skip-release-check) minus the step that combines every
+          # revision into one ~326M-row table, which is too big for this runner.
+          # It builds exactly the revisions The Budget Lab has reviewed and
+          # listed in config/revision_dates.csv.
+          Rscript site/run_model.R
 
       - name: Check the model wrote fresh daily series
         if: steps.check.outputs.build == 'true'
