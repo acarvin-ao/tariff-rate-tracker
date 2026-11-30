@@ -1,0 +1,211 @@
+name: Tariff page
+
+# Once a day: pull in The Budget Lab's latest changes, rerun the model if any of
+# its inputs changed, turn the results into site/data/tariffs.json, commit that,
+# and publish site/ to GitHub Pages. Pushing a change to site/ republishes the
+# page without rerunning the model.
+
+on:
+  schedule:
+    - cron: "41 10 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Rerun the model even if nothing changed"
+        type: boolean
+        default: false
+  push:
+    branches: [master, main]
+    paths:
+      - "site/**"
+      - ".github/workflows/tariff-page.yml"
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: tariff-page
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # The full model run can take hours on a standard runner; 350 minutes keeps
+    # it under GitHub's 6-hour job limit.
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up git
+        run: |
+          git config user.name "tariff-page-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Pull in The Budget Lab's latest changes
+        # Turn this off by setting the repository variable SYNC_UPSTREAM to false.
+        if: github.event_name != 'push' && vars.SYNC_UPSTREAM != 'false'
+        run: |
+          git remote add upstream https://github.com/Budget-Lab-Yale/tariff-rate-tracker.git
+          git fetch --quiet upstream master
+          if git merge-base --is-ancestor upstream/master HEAD; then
+            echo "Already up to date with Budget-Lab-Yale/tariff-rate-tracker."
+            exit 0
+          fi
+          if ! git merge --no-edit upstream/master; then
+            git merge --abort
+            echo "::warning::The Budget Lab's latest changes conflict with this fork. Merge them by hand. This run uses the fork as it is."
+            exit 0
+          fi
+          if ! git push origin "HEAD:${GITHUB_REF_NAME}"; then
+            # GitHub won't let the built-in token push commits that change
+            # workflow files, which upstream occasionally does.
+            echo "::warning::Couldn't push The Budget Lab's latest changes, most likely because they touch a workflow file. Press Sync fork on the repository page. This run uses the fork as it is."
+            git reset --hard "origin/${GITHUB_REF_NAME}"
+          fi
+
+      - name: Check whether the model's inputs changed
+        id: check
+        run: |
+          fp=$(git ls-tree HEAD src config resources data | sha256sum | cut -c1-16)
+          echo "fingerprint=$fp" >> "$GITHUB_OUTPUT"
+          old=$(python3 -c "import json; print(json.load(open('site/data/tariffs.json'))['meta'].get('fingerprint', ''))" 2>/dev/null || true)
+          if [ "$fp" = "$old" ] && [ "${{ inputs.force }}" != "true" ]; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "The model's code, config and data are unchanged since the last build ($fp). Skipping the model run."
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            echo "Model inputs changed (was '${old:-none}', now $fp). Running the model."
+          fi
+
+      - name: Add swap space
+        # The model recommends 32 GB of memory; standard runners have 16 GB.
+        # Swap lets the largest steps finish instead of being killed, at some cost in speed.
+        if: steps.check.outputs.build == 'true'
+        run: |
+          sudo swapoff -a || true
+          target=/mnt/tariff.swap
+          sudo fallocate -l 24G "$target" 2>/dev/null || { target=/tariff.swap; sudo fallocate -l 16G "$target"; }
+          sudo chmod 600 "$target"
+          sudo mkswap "$target" >/dev/null
+          sudo swapon "$target"
+          free -h
+
+      - uses: r-lib/actions/setup-r@v2
+        if: steps.check.outputs.build == 'true'
+        with:
+          r-version: "4.4"
+          use-public-rspm: true
+
+      - name: Install R packages
+        if: steps.check.outputs.build == 'true'
+        run: |
+          Rscript -e 'install.packages(c("tidyverse", "jsonlite", "yaml", "here", "digest", "data.table", "openxlsx"))'
+
+      - name: Restore import weights from earlier runs
+        if: steps.check.outputs.build == 'true'
+        uses: actions/cache@v4
+        with:
+          path: data/weights/*.rds
+          key: import-weights-v1-${{ hashFiles('src/io/build_import_weights.R') }}
+
+      - name: Build import weights (first run only, roughly 20 minutes per year)
+        if: steps.check.outputs.build == 'true'
+        env:
+          IMDB_USE_STORE: "0"
+        run: |
+          mkdir -p data/weights
+          if [ ! -f data/weights/hs10_by_country_gtap_2024_con.rds ]; then
+            Rscript src/io/build_import_weights.R --year 2024
+          fi
+          if [ ! -f data/weights/hs10_by_country_2025_con.rds ]; then
+            Rscript src/io/build_import_weights.R --year 2025 --no-gtap \
+              || echo "::warning::Couldn't build the 2025 split-share weights. The model falls back to even splits for reclassified codes."
+          fi
+          ls -la data/weights
+
+      - name: Point the model at the weights
+        if: steps.check.outputs.build == 'true'
+        run: |
+          cat > config/local_paths.yaml <<'EOF'
+          import_weights: data/weights/hs10_by_country_gtap_2024_con.rds
+          split_share_imports: data/weights/hs10_by_country_2025_con.rds
+          weight_mode: required
+          weight_method: 484f
+          EOF
+
+      - name: Run the model
+        if: steps.check.outputs.build == 'true'
+        run: |
+          touch /tmp/build-start
+          # --skip-release-check: build exactly the revisions The Budget Lab has
+          # reviewed and listed in config/revision_dates.csv.
+          Rscript src/pipeline/00_build_timeseries.R --full --skip-release-check
+
+      - name: Check the model wrote fresh daily series
+        if: steps.check.outputs.build == 'true'
+        run: |
+          for f in daily_overall daily_by_country daily_by_authority; do
+            path="output/actual/daily/$f.csv"
+            if [ ! -f "$path" ] || [ ! "$path" -nt /tmp/build-start ]; then
+              echo "::error::$path is missing or older than this run. The model's daily-series step failed; see the Run the model log above."
+              exit 1
+            fi
+          done
+          ls -la output/actual/daily
+
+      - name: Write the page's data file
+        if: steps.check.outputs.build == 'true'
+        env:
+          SITE_FINGERPRINT: ${{ steps.check.outputs.fingerprint }}
+        run: Rscript site/build_site_data.R
+
+      - name: Commit the new data
+        if: steps.check.outputs.build == 'true'
+        run: |
+          git add site/data
+          if git diff --cached --quiet; then
+            echo "Nothing new to commit."
+          else
+            git commit -m "Tariff page data update $(date -u +'%Y-%m-%d %H:%M UTC')"
+            git pull --rebase --quiet origin "${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+      - name: Keep the model's quality report
+        if: always() && steps.check.outputs.build == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: model-quality-report
+          path: output/actual/quality
+          retention-days: 14
+          if-no-files-found: ignore
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The branch, not the triggering commit, so the data committed above is included.
+          ref: ${{ github.ref_name }}
+
+      - name: Check the data file exists
+        run: |
+          if [ ! -f site/data/tariffs.json ]; then
+            echo "::error::site/data/tariffs.json doesn't exist yet. Run this workflow once with the model (Actions tab, Tariff page, Run workflow)."
+            exit 1
+          fi
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
