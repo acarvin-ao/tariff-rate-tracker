@@ -112,19 +112,55 @@ jobs:
           path: data/weights/*.rds
           key: import-weights-v1-${{ hashFiles('src/io/build_import_weights.R') }}
 
-      - name: Build import weights (first run only, roughly 20 minutes per year)
+      - name: Download Census import files (first run only)
+        # Fetched with curl rather than from R: R gives up on any download after
+        # 60 seconds, and these files are about 100 MB each.
+        if: steps.check.outputs.build == 'true'
+        run: |
+          fetch_year() {
+            year=$1; dir="data/weights/raw/$year"; yy=${year: -2}
+            mkdir -p "$dir"
+            for mm in 01 02 03 04 05 06 07 08 09 10 11 12; do
+              f="$dir/IMDB${yy}${mm}.ZIP"
+              if [ -s "$f" ]; then echo "Already have $f"; continue; fi
+              url="https://www.census.gov/trade/downloads/${year}/Merch/im_m/IMDB${yy}${mm}.ZIP"
+              echo "Downloading $url"
+              code=$(curl -sSL --retry 5 --retry-delay 20 --retry-all-errors \
+                --connect-timeout 30 --max-time 1800 \
+                -A "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36" \
+                -o "$f" -w '%{http_code}' "$url") || true
+              echo "  HTTP ${code:-none}, $(stat -c %s "$f" 2>/dev/null || echo 0) bytes"
+              if [ "$code" != "200" ] || ! unzip -l "$f" 2>/dev/null | grep -qi 'IMP_DETL'; then
+                echo "::error::Census download failed for $url (HTTP ${code:-none}). First bytes of the response:"
+                head -c 400 "$f" 2>/dev/null; echo
+                rm -f "$f"
+                return 1
+              fi
+            done
+          }
+          if [ ! -f data/weights/hs10_by_country_gtap_2024_con.rds ]; then
+            fetch_year 2024
+          fi
+          if [ ! -f data/weights/hs10_by_country_2025_con.rds ]; then
+            fetch_year 2025 || echo "::warning::Couldn't download the 2025 Census files. The model falls back to even splits for reclassified codes."
+          fi
+          df -h . | tail -1
+
+      - name: Build import weights (first run only)
         if: steps.check.outputs.build == 'true'
         env:
           IMDB_USE_STORE: "0"
+          R_DEFAULT_INTERNET_TIMEOUT: "3600"
         run: |
           mkdir -p data/weights
           if [ ! -f data/weights/hs10_by_country_gtap_2024_con.rds ]; then
             Rscript src/io/build_import_weights.R --year 2024
           fi
-          if [ ! -f data/weights/hs10_by_country_2025_con.rds ]; then
+          if [ ! -f data/weights/hs10_by_country_2025_con.rds ] && [ -f data/weights/raw/2025/IMDB2512.ZIP ]; then
             Rscript src/io/build_import_weights.R --year 2025 --no-gtap \
               || echo "::warning::Couldn't build the 2025 split-share weights. The model falls back to even splits for reclassified codes."
           fi
+          rm -rf data/weights/raw
           ls -la data/weights
 
       - name: Point the model at the weights
