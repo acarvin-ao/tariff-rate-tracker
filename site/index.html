@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>U.S. tariff rates, day by day</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #eef1f4; --surface: #ffffff; --ink: #16202e; --muted: #5b6675; --rule: #cfd5dd;
+  --line: #1f5fad; --up: #c4561d; --down: #2c7a4b; --mark: #f5e05a; --mark-ink: #16202e;
+  --proj: rgba(91, 102, 117, 0.10);
+  --a-base: #a3acb8; --a-232: #1f5fad; --a-301: #c4561d; --a-s301br: #d99a2b; --a-s301ec: #8a5a2b;
+  --a-ieepa: #6b5ca5; --a-fentanyl: #b0408a; --a-s122: #2c7a4b; --a-s338: #23838f;
+  --a-section_201: #7a7f2a; --a-other: #3f4752;
+  --radius-s: 4px; --radius-l: 10px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11161d; --surface: #19212b; --ink: #e6eaf0; --muted: #98a3b1; --rule: #2d3743;
+    --line: #79aef2; --up: #f2925a; --down: #6fcf97; --mark: #6b5f17; --mark-ink: #fff6c2;
+    --proj: rgba(152, 163, 177, 0.10);
+    --a-base: #5b6675; --a-232: #79aef2; --a-301: #f2925a; --a-s301br: #f0c070; --a-s301ec: #c9a27a;
+    --a-ieepa: #b3a6f0; --a-fentanyl: #e59ccf; --a-s122: #6fcf97; --a-s338: #7fd3dc;
+    --a-section_201: #c7cc78; --a-other: #c8ced6;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body { font: 15px/1.5 "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+a { color: var(--line); }
+:focus-visible { outline: 3px solid var(--line); outline-offset: 2px; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 20px; }
+
+header.top { padding: 40px 0 24px; }
+h1 { font-size: clamp(2rem, 5vw, 3.4rem); line-height: 1.05; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 12px; max-width: 18ch; }
+.updated { margin: -4px 0 14px; font-size: 0.95rem; font-weight: 600; color: var(--ink); }
+.lede { color: var(--muted); max-width: 70ch; margin: 0; }
+.lede strong { color: var(--ink); font-weight: 600; }
+
+.filters { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--rule); padding: 10px 0; }
+.filters .wrap { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: end; }
+.filters label { display: flex; flex-direction: column; font-size: 0.8rem; color: var(--muted); gap: 3px; }
+.filters input, .filters select { font: inherit; font-size: 0.9rem; color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-s); padding: 5px 8px; }
+.filters .hint { font-size: 0.82rem; color: var(--muted); padding-bottom: 6px; }
+@media (max-width: 700px) { .filters { position: static; } }
+
+section { margin: 36px 0; }
+h2 { font-size: 1.35rem; margin: 0 0 4px; font-weight: 800; letter-spacing: -0.01em; }
+.sub { color: var(--muted); margin: 0 0 14px; max-width: 75ch; font-size: 0.93rem; }
+.panel { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-l); }
+.scroll { overflow-x: auto; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 20px; }
+@media (max-width: 860px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: var(--radius-s); overflow: hidden; margin-bottom: 10px; }
+.seg button { font: inherit; font-size: 0.85rem; border: 0; background: var(--surface); color: var(--muted); padding: 4px 12px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.tabs button { font: inherit; font-size: 0.85rem; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); border-radius: 99px; padding: 4px 12px; cursor: pointer; }
+.tabs button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.tabs .n { color: var(--muted); margin-left: 4px; }
+.tabs button[aria-pressed="true"] .n { color: inherit; opacity: 0.75; }
+button.btn { font: inherit; font-size: 0.88rem; color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-s); padding: 4px 12px; cursor: pointer; }
+
+/* Charts */
+.chart { position: relative; padding: 14px 14px 6px; }
+.chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.chart text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+.chart .grid line { stroke: var(--rule); }
+.chart .proj-label { font-size: 11px; }
+.tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); border-radius: var(--radius-s); padding: 7px 10px; font-size: 0.82rem; line-height: 1.35; max-width: 300px; opacity: 0; transition: opacity 0.08s; z-index: 2; }
+.tip b { font-weight: 800; }
+.tip .ev { display: block; margin-top: 4px; opacity: 0.85; }
+.legend { display: flex; gap: 6px 16px; font-size: 0.82rem; color: var(--muted); margin: 4px 0 0; padding: 0 14px 12px; flex-wrap: wrap; }
+.sw { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.sw.dash { height: 0; border-top: 2px dashed var(--muted); border-radius: 0; vertical-align: 3px; width: 16px; }
+
+/* Breakdown bars */
+.bars { list-style: none; padding: 8px 16px 12px; margin: 0; }
+.bars li { display: grid; grid-template-columns: minmax(120px, 190px) 1fr 4.2em; gap: 10px; align-items: center; padding: 5px 0; font-size: 0.88rem; }
+.bars .val { text-align: right; font-weight: 600; }
+.bar { height: 14px; border-radius: 3px; background: color-mix(in srgb, var(--rule) 50%, transparent); overflow: hidden; }
+.bar span { display: block; height: 100%; }
+.bars .total { border-top: 1px solid var(--rule); margin-top: 4px; padding-top: 9px; font-weight: 600; }
+
+/* Partner table */
+.ptab th, .ptab td { padding: 8px 12px; border-bottom: 1px solid var(--rule); text-align: right; font-size: 0.88rem; white-space: nowrap; }
+.ptab th:first-child, .ptab td:first-child { text-align: left; white-space: normal; min-width: 170px; }
+.ptab thead th { color: var(--muted); font-weight: 600; font-size: 0.8rem; vertical-align: bottom; background: var(--surface); }
+.ptab thead th button { all: unset; cursor: pointer; }
+.ptab thead th button:hover, .ptab thead th button:focus-visible { color: var(--ink); text-decoration: underline; }
+.ptab thead th[aria-sort] button { color: var(--ink); }
+.ptab tbody tr { cursor: pointer; }
+.ptab tbody tr:hover td { background: color-mix(in srgb, var(--line) 6%, var(--surface)); }
+.ptab .nm { font-weight: 600; }
+.ptab .grp { display: block; color: var(--muted); font-size: 0.78rem; font-weight: 400; }
+.ptab td.spark { padding-top: 4px; padding-bottom: 4px; }
+.ptab td.spark svg { display: block; }
+.up { color: var(--up); font-weight: 600; }
+.down { color: var(--down); font-weight: 600; }
+.flat { color: var(--muted); }
+.unw { color: var(--muted); font-size: 0.75rem; margin-left: 3px; }
+.more { padding: 10px 12px; }
+
+/* What changed */
+.evlist { list-style: none; padding: 4px 16px; margin: 0; }
+.evlist li { padding: 10px 0; border-bottom: 1px solid var(--rule); font-size: 0.9rem; }
+.evlist li:last-child { border-bottom: 0; }
+.evlist .when { color: var(--muted); font-size: 0.82rem; }
+.evlist .chg { float: right; margin-left: 10px; font-size: 0.85rem; }
+.evlist details { margin-top: 3px; }
+.evlist summary { color: var(--muted); font-size: 0.8rem; cursor: pointer; }
+.evlist details p { color: var(--muted); font-size: 0.82rem; margin: 4px 0 0; overflow-wrap: anywhere; }
+.evlist li.hit { background: color-mix(in srgb, var(--mark) 45%, transparent); }
+
+.note { color: var(--muted); font-size: 0.85rem; max-width: 80ch; }
+.message { padding: 28px 20px; color: var(--muted); }
+.message code { color: var(--ink); }
+
+dialog.drawer { margin: 0 0 0 auto; height: 100%; max-height: 100%; width: min(760px, 100%); border: 0; border-left: 1px solid var(--rule); padding: 0; background: var(--surface); color: var(--ink); }
+dialog.drawer::backdrop { background: rgba(10, 15, 22, 0.45); }
+.drawer-head { display: flex; justify-content: space-between; align-items: start; gap: 12px; padding: 22px 24px 8px; position: sticky; top: 0; background: var(--surface); z-index: 3; }
+.drawer-head h3 { margin: 0; font-size: 1.6rem; font-weight: 800; letter-spacing: -0.01em; }
+.drawer-head .ticker { color: var(--muted); font-size: 0.88rem; }
+.drawer-body { padding: 0 24px 32px; }
+.drawer-body .chart { padding: 6px 0; }
+.drawer-body .legend { padding: 0; }
+h4 { margin: 22px 0 6px; font-size: 1rem; }
+.stats { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 6px 0 4px; font-size: 0.9rem; }
+.stats b { font-size: 1.15rem; }
+.tx th, .tx td { padding: 7px 10px; border-bottom: 1px solid var(--rule); text-align: left; font-size: 0.88rem; vertical-align: top; }
+.tx th { color: var(--muted); font-weight: 600; font-size: 0.8rem; }
+.tx td.r, .tx th.r { text-align: right; white-space: nowrap; }
+
+footer { padding: 30px 0 60px; border-top: 1px solid var(--rule); margin-top: 40px; }
+footer p { margin: 0 0 10px; }
+@media (prefers-reduced-motion: no-preference) { dialog.drawer[open] { animation: slide 0.18s ease-out; } }
+@keyframes slide { from { transform: translateX(30px); opacity: 0.6; } }
+</style>
+</head>
+<body>
+
+<header class="top wrap">
+  <h1>U.S. tariff rates, day by day</h1>
+  <p class="updated" id="updated"></p>
+  <p class="lede" id="lede">Loading tariff data…</p>
+</header>
+
+<div class="filters" role="region" aria-label="Filters">
+  <div class="wrap">
+    <label>From <input type="date" id="f-from"></label>
+    <label>to <input type="date" id="f-to"></label>
+    <label>Partner <input type="search" id="f-q" placeholder="Country name"></label>
+    <span class="hint" id="f-hint"></span>
+  </div>
+</div>
+
+<main class="wrap">
+  <section aria-labelledby="h-overall">
+    <h2 id="h-overall">The average rate on imports</h2>
+    <p class="sub" id="overall-sub"></p>
+    <div class="seg" role="group" aria-label="Measure">
+      <button type="button" id="m-total" aria-pressed="true">All duties</button><button type="button" id="m-added" aria-pressed="false">Only duties added since January 2025</button>
+    </div>
+    <div class="panel">
+      <div class="chart" id="overall"></div>
+      <div class="legend" id="overall-legend"></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-auth">
+    <h2 id="h-auth">Which laws the tariffs come from</h2>
+    <p class="sub">Each band is one legal authority’s share of the average rate. Where two authorities cover the same goods, the model applies the stacking rules in the law, so the bands add up to the average above.</p>
+    <div class="grid2">
+      <div class="panel">
+        <div class="chart" id="auth"></div>
+        <div class="legend" id="auth-legend"></div>
+      </div>
+      <div class="panel">
+        <ul class="bars" id="auth-bars"></ul>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-partners">
+    <h2 id="h-partners">Rates by trading partner</h2>
+    <p class="sub" id="partners-sub"></p>
+    <div class="tabs" id="groups" role="group" aria-label="Partner group"></div>
+    <div class="panel">
+      <div class="scroll" id="partners"></div>
+      <div class="more" id="partners-more"></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-events">
+    <h2 id="h-events">What changed, and when</h2>
+    <p class="sub">Each new revision of the Harmonized Tariff Schedule, with how much it moved the average rate on the day it took effect. Several changes can take effect on the same day, so the move belongs to the day, not always to one action.</p>
+    <div class="panel"><ul class="evlist" id="events"></ul></div>
+    <div class="more" id="events-more"></div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p class="note" id="method"></p>
+  <p class="note">These are statutory rates: what the tariff schedule and executive actions say importers owe, not the duties customs actually collected. Specific duties charged by weight or quantity aren’t converted to percentages yet and count as zero, which understates rates for some foods. Dates after the latest revision assume current policy stays in place; that stretch is shaded in the charts. Figures come from <a href="https://github.com/Budget-Lab-Yale/tariff-rate-tracker">The Budget Lab at Yale’s Tariff Rate Tracker</a>; see its methodology and assumptions documents for details.</p>
+  <p class="note" id="build"></p>
+</footer>
+
+<dialog class="drawer" id="drawer" aria-labelledby="d-title">
+  <div class="drawer-head">
+    <div><h3 id="d-title"></h3><div class="ticker" id="d-sub"></div></div>
+    <button class="btn" id="d-close">Close</button>
+  </div>
+  <div class="drawer-body" id="d-body"></div>
+</dialog>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const DAY = 864e5;
+const dnum = (d) => Math.round(Date.parse(d + "T00:00:00Z") / DAY);
+const dstr = (n) => new Date(n * DAY).toISOString().slice(0, 10);
+const fmtDate = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+const pct = (v, dp = 1) => v == null || isNaN(v) ? "–" : (v * 100).toFixed(dp) + "%";
+const pts = (dv) => {
+  if (dv == null || isNaN(dv)) return `<span class="flat">–</span>`;
+  const p = dv * 100;
+  if (Math.abs(p) < 0.05) return `<span class="flat">no change</span>`;
+  return `<span class="${p > 0 ? "up" : "down"}">${p > 0 ? "+" : "−"}${Math.abs(p).toFixed(1)} pts</span>`;
+};
+const money = (b) => b == null ? "–" : b >= 1 ? "$" + (b >= 100 ? Math.round(b) : b.toFixed(1)) + "B" : "$" + Math.round(b * 1000) + "M";
+const GROUP_NAMES = { china: "China", canada: "Canada", mexico: "Mexico", eu: "European Union", japan: "Japan", uk: "United Kingdom", ftrow: "Free-trade partners" };
+
+let DATA = null, OVERALL = [], AUTH = [], CTRY = [], EVENTS = [];
+let MEASURE = "total", GROUP = "", SORT = { key: null, dir: -1 }, SHOW_ALL = false, EV_ALL = false;
+let TODAY, START, END, THROUGH;
+
+// A series is a list of [day, value] change points; the value holds until the next point.
+const valueAt = (series, day) => {
+  let lo = 0, hi = series.length - 1, ans = null;
+  while (lo <= hi) { const mid = (lo + hi) >> 1; if (series[mid][0] <= day) { ans = series[mid][1]; lo = mid + 1; } else hi = mid - 1; }
+  return ans;
+};
+const range = () => {
+  let a = $("f-from").value ? dnum($("f-from").value) : START;
+  let b = $("f-to").value ? dnum($("f-to").value) : END;
+  a = Math.max(START, Math.min(a, END)); b = Math.max(START, Math.min(b, END));
+  if (b <= a) b = Math.min(END, a + 1);
+  return [a, b];
+};
+
+function niceMax(v) {
+  if (v <= 0) return 0.01;
+  const step = v > 0.3 ? 0.1 : v > 0.12 ? 0.05 : v > 0.05 ? 0.02 : 0.01;
+  return Math.ceil((v * 1.08) / step) * step;
+}
+
+function monthTicks(a, b, maxTicks) {
+  const out = [];
+  const d = new Date(a * DAY); d.setUTCDate(1);
+  if (dnum(d.toISOString().slice(0, 10)) < a) d.setUTCMonth(d.getUTCMonth() + 1);
+  const months = (b - a) / 30.4;
+  const every = [1, 2, 3, 4, 6, 12].find((k) => months / k <= maxTicks) || 12;
+  while (dnum(d.toISOString().slice(0, 10)) <= b) {
+    const m = d.getUTCMonth();
+    if (m % every === 0) out.push([dnum(d.toISOString().slice(0, 10)), d.toLocaleDateString("en-US", { month: "short", year: m === 0 || out.length === 0 ? "numeric" : undefined, timeZone: "UTC" })]);
+    d.setUTCMonth(m + 1);
+  }
+  return out;
+}
+
+// Step path through change points, clipped to [a, b].
+function stepPath(series, a, b, x, y) {
+  let d = "", started = false;
+  for (let i = 0; i < series.length; i++) {
+    const t0 = Math.max(series[i][0], a), t1 = Math.min(i + 1 < series.length ? series[i + 1][0] : b + 1, b + 1);
+    if (t1 <= a || t0 > b || series[i][1] == null) { started = false; continue; }
+    const yy = y(series[i][1]).toFixed(1);
+    d += `${started ? "L" : "M"}${x(t0).toFixed(1)},${yy}L${x(t1).toFixed(1)},${yy}`;
+    started = true;
+  }
+  return d;
+}
+
+/**
+ * Draw a step chart into `el`. opts: lines [{series, color, width, dash, label}],
+ * stack {keys, rows, colors} (stacked bands), events (for tick marks), height.
+ */
+function drawChart(el, opts) {
+  const [a, b] = range();
+  const W = Math.max(320, Math.round(el.clientWidth - 28)), H = opts.height || (W < 600 ? 240 : 320);
+  const L = 44, R = 12, T = 14, B = opts.events ? 40 : 26;
+  const x = (t) => L + (W - L - R) * (t - a) / (b + 1 - a);
+  let ymax = opts.ymax;
+  if (ymax == null) {
+    let m = 0;
+    if (opts.stack) opts.stack.rows.forEach((r, i, all) => { const nx = i + 1 < all.length ? all[i + 1][0] : b + 1; if (r[0] <= b && nx > a) m = Math.max(m, r.slice(1).reduce((s, v) => s + Math.max(0, v), 0)); });
+    (opts.lines || []).forEach((ln) => ln.series.forEach((p, i) => { const nx = i + 1 < ln.series.length ? ln.series[i + 1][0] : b + 1; if (p[0] <= b && nx > a && p[1] != null) m = Math.max(m, p[1]); }));
+    ymax = niceMax(m);
+  }
+  const y = (v) => T + (H - T - B) * (1 - v / ymax);
+  const step = ymax > 0.3 ? 0.1 : ymax > 0.12 ? 0.05 : ymax > 0.05 ? 0.02 : 0.01;
+  let s = `<g class="grid">`;
+  for (let v = 0; v <= ymax + 1e-9; v += step) s += `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text x="${L - 6}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${Math.round(v * 100)}%</text>`;
+  s += `</g>`;
+  monthTicks(a, b, W < 600 ? 5 : 10).forEach(([t, lbl]) => { s += `<text x="${x(t).toFixed(1)}" y="${H - B + 16}" text-anchor="middle">${lbl}</text>`; });
+  if (opts.stack) {
+    const { keys, rows } = opts.stack;
+    const base = rows.map(() => 0);
+    keys.forEach((k, ki) => {
+      let top = "", bot = "";
+      rows.forEach((r, i) => {
+        const t0 = Math.max(r[0], a), t1 = Math.min(i + 1 < rows.length ? rows[i + 1][0] : b + 1, b + 1);
+        const v = Math.max(0, r[ki + 1]), y0 = base[i], y1 = y0 + v;
+        base[i] = y1;
+        if (t1 <= a || t0 > b) return;
+        top += `${top ? "L" : "M"}${x(t0).toFixed(1)},${y(y1).toFixed(1)}L${x(t1).toFixed(1)},${y(y1).toFixed(1)}`;
+        bot = `L${x(t1).toFixed(1)},${y(y0).toFixed(1)}L${x(t0).toFixed(1)},${y(y0).toFixed(1)}` + bot;
+      });
+      if (top) s += `<path d="${top}${bot}Z" fill="var(--a-${k})"/>`;
+    });
+  }
+  // Projection: days after the latest revision assume current policy continues.
+  if (THROUGH != null && b > THROUGH) {
+    const px = x(Math.max(a, THROUGH));
+    s += `<rect x="${px.toFixed(1)}" y="${T}" width="${(x(b + 1) - px).toFixed(1)}" height="${H - T - B}" fill="var(--proj)"/>`;
+    if (x(b + 1) - px > 120) s += `<text class="proj-label" x="${(px + 6).toFixed(1)}" y="${T + 13}">If policy stays as it is</text>`;
+  }
+  (opts.lines || []).forEach((ln) => {
+    s += `<path d="${stepPath(ln.series, a, b, x, y)}" fill="none" stroke="${ln.color}" stroke-width="${ln.width || 2.2}" ${ln.dash ? `stroke-dasharray="${ln.dash}"` : ""} stroke-linejoin="round"/>`;
+  });
+  if (opts.events) {
+    const seen = new Set();
+    opts.events.forEach((e) => {
+      const t = dnum(e.d);
+      if (t < a || t > b || seen.has(t)) return;
+      seen.add(t);
+      const big = e.dr != null && Math.abs(e.dr) >= 0.005;
+      s += `<line x1="${x(t).toFixed(1)}" x2="${x(t).toFixed(1)}" y1="${H - B + 2}" y2="${H - B + (big ? 9 : 5)}" stroke="var(--muted)" stroke-width="${big ? 2 : 1}"/>`;
+    });
+  }
+  if (TODAY >= a && TODAY <= b) s += `<line x1="${x(TODAY).toFixed(1)}" x2="${x(TODAY).toFixed(1)}" y1="${T}" y2="${H - B}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="2 3"/><text x="${(x(TODAY) - 4).toFixed(1)}" y="${T + 13}" text-anchor="end" style="fill:var(--ink)">Today</text>`;
+  s += `<line class="cross" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="var(--ink)" stroke-width="1" visibility="hidden"/>`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(opts.label)}">${s}</svg><div class="tip" role="status"></div>`;
+
+  const svg = el.querySelector("svg"), tip = el.querySelector(".tip"), cross = el.querySelector(".cross");
+  const move = (ev) => {
+    const box = svg.getBoundingClientRect();
+    const px = (ev.clientX - box.left) * (W / box.width);
+    if (px < L || px > W - R) { hide(); return; }
+    const t = Math.min(b, Math.max(a, Math.floor(a + (px - L) / (W - L - R) * (b + 1 - a))));
+    cross.setAttribute("x1", x(t) + 0.5); cross.setAttribute("x2", x(t) + 0.5); cross.setAttribute("visibility", "visible");
+    tip.innerHTML = opts.tip(t);
+    tip.style.opacity = 1;
+    const cx = ev.clientX - el.getBoundingClientRect().left;
+    const tw = tip.offsetWidth;
+    tip.style.left = Math.max(4, Math.min(el.clientWidth - tw - 4, cx + (cx > el.clientWidth / 2 ? -tw - 14 : 14))) + "px";
+    tip.style.top = "18px";
+  };
+  const hide = () => { tip.style.opacity = 0; cross.setAttribute("visibility", "hidden"); };
+  svg.addEventListener("pointermove", move);
+  svg.addEventListener("pointerdown", move);
+  svg.addEventListener("pointerleave", hide);
+}
+
+function eventsOn(t) { const d = dstr(t); return EVENTS.filter((e) => e.d === d); }
+
+function renderOverall() {
+  $("m-total").setAttribute("aria-pressed", MEASURE === "total");
+  $("m-added").setAttribute("aria-pressed", MEASURE === "added");
+  const series = MEASURE === "total" ? OVERALL.total : OVERALL.added;
+  drawChart($("overall"), {
+    label: "Average U.S. tariff rate over time",
+    lines: [{ series, color: "var(--line)", width: 2.6 }],
+    events: EVENTS,
+    tip: (t) => {
+      const ev = eventsOn(t);
+      const proj = THROUGH != null && t > THROUGH ? `<span class="ev">Assumes current policy continues</span>` : "";
+      return `${fmtDate(dstr(t))}<br><b>${pct(valueAt(series, t))}</b> ${MEASURE === "total" ? "average rate" : "added since Jan 2025"}${ev.map((e) => `<span class="ev">${esc(e.t)}</span>`).join("")}${proj}`;
+    },
+  });
+  $("overall-legend").innerHTML = `<span><span class="sw" style="background:var(--line)"></span>${DATA.meta.weighted ? "Weighted by 2024 import value" : "Simple average across products and countries"}</span><span><span class="sw" style="background:var(--proj)"></span>Assumes current policy continues</span><span>Ticks along the bottom mark new revisions; taller ticks moved the average by half a point or more.</span>`;
+}
+
+function renderAuthority() {
+  const keys = DATA.authority.keys, labels = DATA.authority.labels;
+  drawChart($("auth"), {
+    label: "Average tariff rate by legal authority",
+    stack: { keys, rows: AUTH },
+    tip: (t) => {
+      const row = AUTH.filter((r) => r[0] <= t).pop();
+      if (!row) return fmtDate(dstr(t));
+      const parts = keys.map((k, i) => [k, row[i + 1]]).filter(([, v]) => Math.abs(v) >= 0.0005).reverse();
+      return `${fmtDate(dstr(t))}<br>${parts.map(([k, v]) => `<span class="sw" style="background:var(--a-${k})"></span>${esc(labels[k])}: <b>${pct(v)}</b>`).join("<br>")}`;
+    },
+  });
+  $("auth-legend").innerHTML = keys.map((k) => `<span><span class="sw" style="background:var(--a-${k})"></span>${esc(labels[k])}</span>`).join("");
+  const [, b] = range();
+  const day = Math.min(b, TODAY);
+  const row = AUTH.filter((r) => r[0] <= day).pop() || AUTH[0];
+  const max = Math.max(0.0001, ...row.slice(1));
+  const items = keys.map((k, i) => [k, row[i + 1]]).sort((p, q) => q[1] - p[1]);
+  $("auth-bars").innerHTML = `<li style="display:block;color:var(--muted);font-size:0.85rem;padding-bottom:6px">On ${fmtDate(dstr(day))}</li>` +
+    items.map(([k, v]) => `<li><span>${esc(labels[k])}</span><span class="bar"><span style="width:${(100 * Math.max(0, v) / max).toFixed(1)}%;background:var(--a-${k})"></span></span><span class="val">${pct(v)}</span></li>`).join("") +
+    `<li class="total"><span>Average rate</span><span></span><span class="val">${pct(row.slice(1).reduce((s, v) => s + v, 0))}</span></li>`;
+}
+
+function sparkline(series, a, b) {
+  const W = 120, H = 26;
+  let m = 0;
+  series.forEach((p) => { if (p[1] != null) m = Math.max(m, p[1]); });
+  m = Math.max(m, 0.01);
+  const x = (t) => 1 + (W - 2) * (t - a) / (b + 1 - a), y = (v) => H - 3 - (H - 6) * v / m;
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="${stepPath(series, a, b, x, y)}" fill="none" stroke="var(--line)" stroke-width="1.6"/></svg>`;
+}
+
+function renderPartners() {
+  const [a, b] = range();
+  const q = $("f-q").value.trim().toLowerCase();
+  const hasImp = CTRY.some((c) => c.imp != null);
+  if (!SORT.key) SORT = { key: hasImp ? "imp" : "to", dir: -1 };
+  const counts = {};
+  CTRY.forEach((c) => { const g = c.g || "other"; counts[g] = (counts[g] || 0) + 1; });
+  const order = ["china", "canada", "mexico", "eu", "japan", "uk", "ftrow", "other"].filter((g) => counts[g]);
+  $("groups").innerHTML = `<button type="button" data-g="" aria-pressed="${GROUP === ""}">All<span class="n">${CTRY.length}</span></button>` +
+    order.map((g) => `<button type="button" data-g="${g}" aria-pressed="${GROUP === g}">${esc(GROUP_NAMES[g] || "Everyone else")}<span class="n">${counts[g]}</span></button>`).join("");
+  $("groups").querySelectorAll("button").forEach((btn) => btn.addEventListener("click", () => { GROUP = btn.dataset.g; SHOW_ALL = false; renderPartners(); }));
+
+  let rows = CTRY.filter((c) => (!GROUP || (c.g || "other") === GROUP) && (!q || c.n.toLowerCase().includes(q)))
+    .map((c) => ({ c, from: valueAt(c.p, a), to: valueAt(c.p, b), imp: c.imp }));
+  rows.forEach((r) => { r.chg = r.to != null && r.from != null ? r.to - r.from : null; r.name = r.c.n; });
+  const k = SORT.key;
+  rows.sort((p, q2) => k === "name" ? SORT.dir * p.name.localeCompare(q2.name) : SORT.dir * ((p[k] ?? -1) - (q2[k] ?? -1)) || p.name.localeCompare(q2.name));
+  const total = rows.length;
+  if (!SHOW_ALL && !q) rows = rows.slice(0, 40);
+  const th = (key, label) => `<th ${SORT.key === key ? `aria-sort="${SORT.dir > 0 ? "ascending" : "descending"}"` : ""}><button type="button" data-k="${key}">${label}${SORT.key === key ? (SORT.dir > 0 ? " ▲" : " ▼") : ""}</button></th>`;
+  $("partners").innerHTML = total ? `<table class="ptab"><thead><tr>${th("name", "Partner")}${hasImp ? th("imp", "2024 imports") : ""}${th("from", "Rate on " + fmtDate(dstr(a)))}${th("to", "Rate on " + fmtDate(dstr(b)))}${th("chg", "Change")}<th aria-label="Trend">Trend</th></tr></thead><tbody>` +
+    rows.map((r) => `<tr data-c="${r.c.c}" tabindex="0"><td><span class="nm">${esc(r.c.n)}</span>${r.c.g ? `<span class="grp">${esc(GROUP_NAMES[r.c.g] || "")}</span>` : ""}</td>${hasImp ? `<td>${money(r.imp)}</td>` : ""}<td>${pct(r.from)}</td><td>${pct(r.to)}${DATA.meta.weighted && !r.c.w ? `<span class="unw" title="No 2024 imports to weight by, so this is a simple average">*</span>` : ""}</td><td>${pts(r.chg)}</td><td class="spark">${sparkline(r.c.p, a, b)}</td></tr>`).join("") +
+    `</tbody></table>` : `<p class="message">No partners match “${esc($("f-q").value)}”. Clear the Partner search to see them all.</p>`;
+  $("partners").querySelectorAll("th button").forEach((btn) => btn.addEventListener("click", () => {
+    const key = btn.dataset.k;
+    SORT = SORT.key === key ? { key, dir: -SORT.dir } : { key, dir: key === "name" ? 1 : -1 };
+    renderPartners();
+  }));
+  $("partners").querySelectorAll("tr[data-c]").forEach((tr) => {
+    tr.addEventListener("click", () => openCountry(tr.dataset.c));
+    tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openCountry(tr.dataset.c); } });
+  });
+  $("partners-more").innerHTML = !SHOW_ALL && !q && total > 40 ? `<button class="btn" id="p-all">Show all ${total} partners</button>` : "";
+  if ($("p-all")) $("p-all").addEventListener("click", () => { SHOW_ALL = true; renderPartners(); });
+  $("partners-sub").textContent = `Select a partner to see every change to its rate. ${DATA.meta.weighted ? "Rates are weighted by what the U.S. imported from that partner in 2024; partners marked * had no recorded 2024 imports, so theirs is a simple average." : "Rates are simple averages across products."}`;
+}
+
+function openCountry(code) {
+  const c = CTRY.find((x) => x.c === code);
+  if (!c) return;
+  const [a, b] = range();
+  $("d-title").textContent = c.n;
+  $("d-sub").textContent = [c.g ? GROUP_NAMES[c.g] : "", c.imp != null ? `${money(c.imp)} of U.S. imports in 2024` : ""].filter(Boolean).join(". ");
+  const changes = [];
+  for (let i = 1; i < c.p.length; i++) {
+    const dv = c.p[i][1] - c.p[i - 1][1];
+    if (Math.abs(dv) >= 0.0001 && c.p[i][0] !== END) changes.push({ t: c.p[i][0], v: c.p[i][1], dv });
+  }
+  const now = valueAt(c.p, Math.min(TODAY, END)), first = c.p[0][1];
+  const peak = c.p.reduce((m, p) => (p[1] > m[1] ? p : m), c.p[0]);
+  $("d-body").innerHTML = `
+    <div class="stats"><span><b>${pct(now)}</b> today</span><span><b>${pct(first)}</b> on ${fmtDate(dstr(START))}</span><span><b>${pct(peak[1])}</b> at its highest, on ${fmtDate(dstr(peak[0]))}</span></div>
+    <div class="chart" id="c-chart"></div>
+    <div class="legend"><span><span class="sw" style="background:var(--line)"></span>${esc(c.n)}</span><span><span class="sw dash"></span>Average across all partners</span></div>
+    <h4>Every change to the rate</h4>
+    ${changes.length ? `<div class="scroll"><table class="tx"><thead><tr><th>Took effect</th><th class="r">New rate</th><th class="r">Change</th><th>Revisions that day</th></tr></thead><tbody>${changes.reverse().map((ch) => {
+      const ev = eventsOn(ch.t);
+      return `<tr><td>${fmtDate(dstr(ch.t))}</td><td class="r">${pct(ch.v)}</td><td class="r">${pts(ch.dv)}</td><td>${ev.map((e) => esc(e.t)).join("<br>") || `<span class="note">–</span>`}</td></tr>`;
+    }).join("")}</tbody></table></div>` : `<p class="note">The rate hasn’t changed over the series.</p>`}`;
+  if (!$("drawer").open) $("drawer").showModal();
+  $("drawer").scrollTop = 0;
+  const pts2 = c.p.map((p) => [p[0], p[1]]);
+  drawChart($("c-chart"), {
+    label: `Tariff rate on imports from ${c.n}`,
+    height: 260,
+    lines: [{ series: OVERALL.total, color: "var(--muted)", width: 1.5, dash: "5 4" }, { series: pts2, color: "var(--line)", width: 2.6 }],
+    tip: (t) => `${fmtDate(dstr(t))}<br>${esc(c.n)}: <b>${pct(valueAt(pts2, t))}</b><br>All partners: ${pct(valueAt(OVERALL.total, t))}${eventsOn(t).map((e) => `<span class="ev">${esc(e.t)}</span>`).join("")}`,
+  });
+}
+
+function renderEvents() {
+  const [a, b] = range();
+  let list = EVENTS.filter((e) => { const t = dnum(e.d); return t >= a && t <= b; });
+  const total = list.length;
+  if (!EV_ALL) list = list.slice(0, 15);
+  $("events").innerHTML = total ? list.map((e) => `<li data-d="${e.d}"><span class="chg">${pts(e.dr)}</span><span class="when">${fmtDate(e.d)}</span><br>${esc(e.t)}${e.note && e.note !== e.t ? `<details><summary>Full note from the model’s revision log</summary><p>${esc(e.note)}</p></details>` : ""}</li>`).join("")
+    : `<li class="message">No revisions took effect between these dates.</li>`;
+  $("events-more").innerHTML = !EV_ALL && total > 15 ? `<button class="btn" id="e-all">Show all ${total} changes</button>` : "";
+  if ($("e-all")) $("e-all").addEventListener("click", () => { EV_ALL = true; renderEvents(); });
+}
+
+function renderHeader() {
+  const m = DATA.meta;
+  const day = Math.min(TODAY, END);
+  const now = valueAt(OVERALL.total, day), start = OVERALL.total[0][1];
+  const peak = OVERALL.total.filter((p) => p[0] <= day).reduce((mx, p) => (p[1] > mx[1] ? p : mx), OVERALL.total[0]);
+  $("updated").textContent = `Current through ${m.through_date ? "the HTS revision that took effect " + fmtDate(m.through_date) : "the latest revision"}. Rebuilt ${fmtDate(m.generated_at.slice(0, 10))}.`;
+  const what = m.weighted ? "weighted by what the country buys" : "averaged across every product and country";
+  $("lede").innerHTML = `On ${fmtDate(dstr(day))}, the average U.S. tariff on imported goods is <strong>${pct(now)}</strong>, ${what}. On ${fmtDate(dstr(START))} it was <strong>${pct(start)}</strong>${peak[1] > now + 0.001 ? `, and it peaked at <strong>${pct(peak[1])}</strong> on ${fmtDate(dstr(peak[0]))}` : ""}. These are the rates the law sets, not what customs collected.`;
+  $("overall-sub").textContent = `Hover over the chart for the rate on any day and what changed. ${m.weighted ? "Each product and country counts in proportion to its share of 2024 U.S. imports." : "This build has no import weights, so every product and country counts equally."}`;
+  $("method").innerHTML = `The rate for each of about 19,000 ten-digit product codes and 240 countries is computed from each revision of the U.S. Harmonized Tariff Schedule plus the executive actions layered on top, then averaged for each day. Data on this page start ${fmtDate(m.series_start)} and run to ${fmtDate(m.series_end)}.`;
+  $("build").innerHTML = `Built from commit <code>${esc((m.source_commit || "").slice(0, 7) || "unknown")}</code>${m.repo ? ` of <a href="https://github.com/${esc(m.repo)}">${esc(m.repo)}</a>` : ""}. Download the data behind this page: <a href="data/tariffs.json">tariffs.json</a>.`;
+  $("f-hint").textContent = "Dates set the charts, the partner table and the change list.";
+}
+
+function renderAll() { renderOverall(); renderAuthority(); renderPartners(); renderEvents(); }
+
+async function load() {
+  try {
+    const res = await fetch("data/tariffs.json", { cache: "no-cache" });
+    if (!res.ok) throw new Error(res.status + " " + res.statusText);
+    DATA = await res.json();
+  } catch (e) {
+    $("lede").innerHTML = `<span class="message" style="padding:0">The data file <code>data/tariffs.json</code> didn’t load (${esc(e.message)}). If you opened this page from your disk, run <code>python -m http.server</code> in the site folder and open <code>http://localhost:8000</code> instead. If the file is missing, the build hasn’t finished yet.</span>`;
+    return;
+  }
+  const m = DATA.meta;
+  START = dnum(m.series_start); END = dnum(m.series_end);
+  THROUGH = m.through_date ? dnum(m.through_date) : null;
+  const now = new Date();
+  TODAY = dnum(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`);
+  const rows = DATA.overall.rows;
+  OVERALL = { total: rows.map((r) => [dnum(r[0]), r[1]]), added: rows.map((r) => [dnum(r[0]), r[2]]) };
+  AUTH = DATA.authority.rows.map((r) => [dnum(r[0]), ...r.slice(1)]);
+  CTRY = DATA.countries.map((c) => ({ ...c, p: c.p.map((p) => [dnum(p[0]), p[1]]) }));
+  EVENTS = DATA.events;
+  $("f-from").min = $("f-to").min = m.series_start;
+  $("f-from").max = $("f-to").max = m.series_end;
+  $("f-from").value = m.series_start;
+  $("f-to").value = dstr(Math.min(Math.max(TODAY, START), END));
+  renderHeader();
+  renderAll();
+}
+
+["f-from", "f-to"].forEach((id) => $(id).addEventListener("change", () => { SHOW_ALL = false; renderAll(); }));
+$("f-q").addEventListener("input", () => renderPartners());
+$("m-total").addEventListener("click", () => { MEASURE = "total"; renderOverall(); });
+$("m-added").addEventListener("click", () => { MEASURE = "added"; renderOverall(); });
+$("d-close").addEventListener("click", () => $("drawer").close());
+$("drawer").addEventListener("click", (e) => { if (e.target === $("drawer")) $("drawer").close(); });
+let resizeTimer;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (DATA) { renderOverall(); renderAuthority(); } }, 150); });
+load();
+</script>
+</body>
+</html>
